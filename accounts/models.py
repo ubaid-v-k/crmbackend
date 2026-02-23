@@ -4,6 +4,10 @@ from django.utils import timezone
 from django.core.mail import send_mail
 from django.conf import settings
 import random
+import threading
+import logging
+
+logger = logging.getLogger(__name__)
 
 class User(AbstractUser):
     email = models.EmailField(unique=True)
@@ -19,8 +23,6 @@ class User(AbstractUser):
     def __str__(self):
         return self.email
 
-class OTP(models.fields.CharField):
-    pass
 
 class OTPVerification(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
@@ -45,11 +47,6 @@ class OTPVerification(models.Model):
         message = f'Hello {user.first_name or user.username},\n\nYour OTP for password reset is: {otp_code}\n\nThis OTP is valid for 10 minutes.\n\nRegards,\nCRM Team'
         from_email = settings.EMAIL_HOST_USER
         recipient_list = [user.email]
-        
-        import threading
-        import logging
-        
-        logger = logging.getLogger(__name__)
         
         def send_email_thread(subject, message, from_email, recipient_list):
             try:

@@ -7,14 +7,16 @@ from .serializers import (
     UserSerializer, RegisterSerializer, 
     ForgotPasswordSerializer, VerifyOTPSerializer, ResetPasswordSerializer
 )
+import logging
+import traceback
+from core.models import Notification
+
+logger = logging.getLogger(__name__)
 
 class RegisterAPIView(views.APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
-        import logging
-        import traceback
-        logger = logging.getLogger(__name__)
         try:
             serializer = RegisterSerializer(data=request.data)
             if serializer.is_valid():
@@ -39,9 +41,6 @@ class LoginAPIView(views.APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
-        import logging
-        import traceback
-        logger = logging.getLogger(__name__)
         try:
             logger.info(f"Login attempt for: {request.data.get('username') or request.data.get('email')}")
             
@@ -54,6 +53,13 @@ class LoginAPIView(views.APIView):
             user = authenticate(request, username=email, password=password)
 
             if user:
+                Notification.objects.create(
+                    user=user,
+                    title="Welcome back!",
+                    message=f"You successfully logged in.",
+                    type="success"
+                )
+
                 refresh = RefreshToken.for_user(user)
                 return Response({
                     "access_token": str(refresh.access_token),
@@ -72,9 +78,6 @@ class ForgotPasswordAPIView(views.APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
-        import logging
-        import traceback
-        logger = logging.getLogger(__name__)
         try:
             serializer = ForgotPasswordSerializer(data=request.data)
             if serializer.is_valid():
@@ -134,6 +137,14 @@ class ResetPasswordAPIView(views.APIView):
                     user.set_password(new_password)
                     user.save()
                     otp_obj.delete() # Consume OTP
+                    
+                    Notification.objects.create(
+                        user=user,
+                        title="Security Update",
+                        message="Your password was reset successfully.",
+                        type="info"
+                    )
+
                     return Response({"success": True, "message": "Password reset successfully"}, status=status.HTTP_200_OK)
                 return Response({"detail": "Invalid or unverified OTP"}, status=status.HTTP_400_BAD_REQUEST)
             except User.DoesNotExist:
