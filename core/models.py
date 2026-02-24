@@ -26,24 +26,31 @@ class Company(models.Model):
 
 class Deal(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='deals')
-    title = models.CharField(max_length=255)
-    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    name = models.CharField(max_length=255, default='New Deal')
+    amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
     stage = models.CharField(max_length=100, default='Prospecting')
     company = models.ForeignKey(Company, on_delete=models.SET_NULL, null=True, blank=True, related_name='deals')
+    priority = models.CharField(max_length=50, default='Medium')
+    close_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+class Ticket(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='tickets')
+    title = models.CharField(max_length=255, default='New Ticket')
+    description = models.TextField(blank=True, null=True)
+    status = models.CharField(max_length=50, default='New')
+    priority = models.CharField(max_length=50, default='Medium')
+    source = models.CharField(max_length=50, default='Email')
+    owner_name = models.CharField(max_length=100, blank=True, null=True)
+    company = models.ForeignKey(Company, on_delete=models.SET_NULL, null=True, blank=True, related_name='tickets')
+    deal = models.ForeignKey(Deal, on_delete=models.SET_NULL, null=True, blank=True, related_name='tickets')
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.title
-
-class Ticket(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='tickets')
-    subject = models.CharField(max_length=255)
-    description = models.TextField()
-    status = models.CharField(max_length=50, default='Open')
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return self.subject
 
 class ActivityLog(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='activities')

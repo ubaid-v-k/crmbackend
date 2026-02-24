@@ -39,6 +39,20 @@ class DealViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return Deal.objects.filter(user=self.request.user)
 
+    def list(self, request, *args, **kwargs):
+        try:
+            return super().list(request, *args, **kwargs)
+        except Exception as e:
+            import traceback
+            return Response({"error": str(e), "traceback": traceback.format_exc()}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    def create(self, request, *args, **kwargs):
+        try:
+            return super().create(request, *args, **kwargs)
+        except Exception as e:
+            import traceback
+            return Response({"error": str(e), "traceback": traceback.format_exc()}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
 
@@ -48,6 +62,20 @@ class TicketViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return Ticket.objects.filter(user=self.request.user)
+
+    def list(self, request, *args, **kwargs):
+        try:
+            return super().list(request, *args, **kwargs)
+        except Exception as e:
+            import traceback
+            return Response({"error": str(e), "traceback": traceback.format_exc()}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    def create(self, request, *args, **kwargs):
+        try:
+            return super().create(request, *args, **kwargs)
+        except Exception as e:
+            import traceback
+            return Response({"error": str(e), "traceback": traceback.format_exc()}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
@@ -137,3 +165,50 @@ class SendCrmEmailView(APIView):
         )
 
         return Response({"success": True, "message": "Email sent successfully"}, status=status.HTTP_200_OK)
+
+from django.http import HttpResponse
+from django.db import connection
+import traceback
+
+class DatabaseFixView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        out = list()
+        try:
+            with connection.cursor() as cursor:
+                # Fix Deal table
+                try:
+                    cursor.execute("ALTER TABLE core_deal RENAME COLUMN title TO name;")
+                    out.append("Renamed core_deal.title to name successfully.")
+                except Exception as e:
+                    out.append(f"Skipped Deal rename: {str(e)}")
+                
+                # Fix Ticket table
+                try:
+                    cursor.execute("ALTER TABLE core_ticket RENAME COLUMN subject TO title;")
+                    out.append("Renamed core_ticket.subject to title successfully.")
+                except Exception as e:
+                    out.append(f"Skipped Ticket rename: {str(e)}")
+
+                try:
+                    cursor.execute("ALTER TABLE core_ticket ADD COLUMN owner_name VARCHAR(100);")
+                    out.append("Added owner_name to core_ticket successfully.")
+                except Exception as e:
+                    out.append(f"Skipped Ticket owner_name addition: {str(e)}")
+                    
+                try:
+                    cursor.execute("ALTER TABLE core_ticket ADD COLUMN deal_id INTEGER;")
+                    out.append("Added deal_id to core_ticket successfully.")
+                except Exception as e:
+                    pass
+
+                try:
+                    cursor.execute("ALTER TABLE core_ticket ADD COLUMN company_id INTEGER;")
+                    out.append("Added company_id to core_ticket successfully.")
+                except Exception as e:
+                    pass
+                    
+            return HttpResponse("SUCCESS\n\n" + "\n".join(out), content_type="text/plain")
+        except Exception as e:
+            return HttpResponse(f"FAILED\n\nException: {str(e)}\n\nTraceback:\n{traceback.format_exc()}", content_type="text/plain")
